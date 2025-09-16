@@ -233,13 +233,31 @@
             resultPlaceholder.classList.add('hidden');
             downloadButton.classList.add('hidden');
 
-            const base64Data = originalImageBase64.split(',')[1];
+            // Data URL에서 MIME 타입과 순수 Base64 데이터 분리 (오류 수정)
+            const parts = originalImageBase64.split(',');
+            if (parts.length !== 2) {
+                showMessage("유효하지 않은 이미지 데이터 형식입니다.");
+                resultPlaceholder.classList.remove('hidden');
+                loader.classList.add('hidden');
+                return;
+            }
+            const meta = parts[0];
+            const base64Data = parts[1];
+            const mimeType = meta.split(':')[1].split(';')[0];
+
+            if (!mimeType.startsWith('image/')) {
+                showMessage("유효하지 않은 이미지 파일입니다.");
+                resultPlaceholder.classList.remove('hidden');
+                loader.classList.add('hidden');
+                return;
+            }
             
             const payload = {
                 contents: [{
                     parts: [
                         { text: prompt },
-                        { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+                        // 추출된 MIME 타입을 동적으로 사용하여 오류 수정
+                        { inlineData: { mimeType: mimeType, data: base64Data } }
                     ]
                 }],
                 generationConfig: {
@@ -322,5 +340,4 @@
     </script>
 </body>
 </html>
-
 
