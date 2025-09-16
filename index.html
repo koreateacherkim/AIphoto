@@ -36,6 +36,15 @@
             <p class="text-gray-400 mt-2">개발자: 가치있는미래교육연구소 대표 김병찬</p>
         </header>
 
+        <!-- API Key Input Section -->
+        <div class="w-full max-w-5xl mb-8 bg-gray-800 p-6 rounded-2xl shadow-lg">
+            <h2 class="text-xl font-semibold mb-4 text-center">API 키 설정</h2>
+            <div class="flex flex-col items-center">
+                <label for="api-key-input" class="mb-2 text-gray-400 text-center">Google AI Studio에서 발급받은 API 키를 입력하세요. (자동 저장됩니다)</label>
+                <input type="password" id="api-key-input" class="w-full max-w-md bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="API 키를 여기에 붙여넣으세요">
+            </div>
+        </div>
+
         <main class="grid grid-cols-1 md:grid-cols-2 gap-8">
             <!-- 입력 섹션 -->
             <div class="bg-gray-800 p-6 rounded-2xl shadow-lg flex flex-col items-center">
@@ -96,9 +105,19 @@
         const downloadButton = document.getElementById('download-button');
         const messageBox = document.getElementById('message-box');
         const messageText = document.getElementById('message-text');
+        const apiKeyInput = document.getElementById('api-key-input');
 
         let originalImageBase64 = null;
         let videoStream = null;
+
+        // API 키 불러오기 및 저장
+        const savedApiKey = localStorage.getItem('geminiApiKey');
+        if (savedApiKey) {
+            apiKeyInput.value = savedApiKey;
+        }
+        apiKeyInput.addEventListener('input', () => {
+            localStorage.setItem('geminiApiKey', apiKeyInput.value);
+        });
 
         // 메시지 표시 함수
         function showMessage(message, duration = 3000) {
@@ -192,17 +211,23 @@
         // 스타일 버튼 클릭
         styleButtons.forEach(button => {
             button.addEventListener('click', () => {
+                const apiKey = apiKeyInput.value;
+                if (!apiKey) {
+                    showMessage("API 키를 입력해주세요.");
+                    apiKeyInput.focus();
+                    return;
+                }
                 if (!originalImageBase64) {
                     showMessage("먼저 사진을 업로드하거나 촬영해주세요.");
                     return;
                 }
                 const prompt = button.dataset.prompt;
-                generateImage(prompt);
+                generateImage(prompt, apiKey);
             });
         });
 
         // 이미지 생성 API 호출
-        async function generateImage(prompt) {
+        async function generateImage(prompt, apiKey) {
             loader.classList.remove('hidden');
             resultImage.classList.add('hidden');
             resultPlaceholder.classList.add('hidden');
@@ -222,8 +247,6 @@
                 },
             };
             
-            // API 키는 비워두세요. 실행 환경에서 자동으로 제공됩니다.
-            const apiKey = ""; 
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
             
             try {
@@ -253,6 +276,13 @@
                             delay *= 2; // 지연 시간 증가
                         } else {
                             // 재시도 불가능한 오류
+                            const errorBody = await response.json();
+                            console.error("API Error Body:", errorBody);
+                            if (errorBody.error?.message.includes("API key not valid")) {
+                                showMessage("API 키가 유효하지 않습니다. 다시 확인해주세요.");
+                            } else {
+                                showMessage(`API 요청 실패 (상태 코드: ${response.status})`);
+                            }
                             throw new Error(`API 요청 실패 (상태 코드: ${response.status})`);
                         }
                     } catch (networkError) {
@@ -262,7 +292,6 @@
                          delay *= 2;
                     }
                 }
-
 
                 const result = await response.json();
                 
@@ -276,22 +305,22 @@
                     downloadButton.classList.remove('hidden');
                 } else {
                     console.error("API 응답 오류:", result);
-                    showMessage("이미지 생성에 실패했습니다. 다른 사진으로 시도해보세요.");
+                    showMessage("이미지 생성에 실패했습니다. 다른 사진으로 시도해보거나 API 키를 확인해주세요.");
                     resultPlaceholder.classList.remove('hidden');
                 }
 
             } catch (error) {
                 console.error("이미지 생성 중 오류 발생:", error);
-                showMessage("오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+                if (!error.message.includes("API 요청 실패")) {
+                   showMessage("오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+                }
                 resultPlaceholder.classList.remove('hidden');
             } finally {
                 loader.classList.add('hidden');
             }
         }
-
     </script>
 </body>
 </html>
-
 
 
