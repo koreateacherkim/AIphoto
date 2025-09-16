@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 포토 스튜디오</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        /* 로딩 스피너 애니메이션 */
+        .loader {
+            border: 6px solid #f3f3f3;
+            border-top: 6px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .placeholder-bg {
+             background-color: #374151;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-5xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">AI 포토 스튜디오</h1>
+            <p class="text-gray-400 mt-2">개발자: 가치있는미래교육연구소 대표 김병찬</p>
+        </header>
+
+        <main class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- 입력 섹션 -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg flex flex-col items-center">
+                <h2 class="text-2xl font-semibold mb-4">1. 원본 사진 준비하기</h2>
+                <div id="image-container" class="w-full h-80 bg-gray-700 rounded-lg flex items-center justify-center mb-4 overflow-hidden">
+                    <img id="image-preview" src="" alt="Image Preview" class="hidden max-w-full max-h-full object-contain">
+                    <video id="video-preview" class="hidden w-full h-full object-cover" autoplay playsinline></video>
+                    <div id="placeholder" class="text-gray-400">사진을 선택하거나 카메라를 켜주세요.</div>
+                </div>
+                <div class="flex space-x-4 w-full">
+                    <button id="upload-button" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-300">
+                        📁 사진 업로드
+                    </button>
+                    <button id="camera-button" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-300">
+                        📷 카메라 열기
+                    </button>
+                </div>
+                <input type="file" id="file-input" class="hidden" accept="image/*">
+            </div>
+
+            <!-- 결과 섹션 -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg flex flex-col items-center">
+                <h2 class="text-2xl font-semibold mb-4">2. 스타일 선택 및 결과 확인</h2>
+                <div id="result-container" class="w-full h-80 bg-gray-700 rounded-lg flex items-center justify-center mb-4 overflow-hidden relative">
+                    <img id="result-image" src="" alt="Result Image" class="hidden max-w-full max-h-full object-contain">
+                    <div id="result-placeholder" class="text-gray-400">스타일을 선택하면 결과가 표시됩니다.</div>
+                    <div id="loader" class="loader absolute hidden"></div>
+                </div>
+                <a id="download-button" href="#" download="ai_photo_studio_result.png" class="hidden w-full mb-4 bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-300 text-center">
+                    🖼️ 이미지 다운로드
+                </a>
+                <div class="grid grid-cols-2 gap-4 w-full">
+                    <button class="style-button bg-purple-600 hover:bg-purple-700 py-3 rounded-lg" data-prompt="Convert this photo into a cute and high-quality cartoon style with clean lines and vibrant colors.">만화 스타일</button>
+                    <button class="style-button bg-indigo-600 hover:bg-indigo-700 py-3 rounded-lg" data-prompt="Keep the main subject in this photo perfectly sharp and unchanged, while applying a beautiful and strong out-of-focus (bokeh) effect only to the background. Do not alter the subject.">아웃포커싱</button>
+                    <button class="style-button bg-pink-600 hover:bg-pink-700 py-3 rounded-lg" data-prompt="Create a detailed and artistic caricature from this photo. Delicately exaggerate the subject's unique features to capture the essence of their personality in a charming, illustrated style, rather than making it overly distorted.">캐리커처 스타일</button>
+                    <button class="style-button bg-teal-600 hover:bg-teal-700 py-3 rounded-lg" data-prompt="Create a 3D designer toy figure that is a clear and recognizable representation of the person in the photo. The figure must have the person's key facial features and hairstyle, rendered in a cute, collectible art toy style with a smooth, polished finish.">3D 피규어 스타일</button>
+                </div>
+            </div>
+        </main>
+        
+        <!-- 메시지 알림창 -->
+        <div id="message-box" class="fixed top-5 right-5 bg-red-500 text-white py-2 px-4 rounded-lg shadow-lg hidden transition-opacity duration-300">
+            <p id="message-text"></p>
+        </div>
+    </div>
+
+    <script>
+        const uploadButton = document.getElementById('upload-button');
+        const cameraButton = document.getElementById('camera-button');
+        const fileInput = document.getElementById('file-input');
+        const imagePreview = document.getElementById('image-preview');
+        const videoPreview = document.getElementById('video-preview');
+        const placeholder = document.getElementById('placeholder');
+        const resultImage = document.getElementById('result-image');
+        const resultPlaceholder = document.getElementById('result-placeholder');
+        const loader = document.getElementById('loader');
+        const styleButtons = document.querySelectorAll('.style-button');
+        const downloadButton = document.getElementById('download-button');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+
+        let originalImageBase64 = null;
+        let videoStream = null;
+
+        // 메시지 표시 함수
+        function showMessage(message, duration = 3000) {
+            messageText.textContent = message;
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, duration);
+        }
+
+        // 결과 영역 초기화 함수
+        function resetResultArea() {
+            resultImage.classList.add('hidden');
+            resultImage.src = '';
+            resultPlaceholder.classList.remove('hidden');
+            downloadButton.classList.add('hidden');
+        }
+        
+        // 파일 업로드 버튼 클릭
+        uploadButton.addEventListener('click', () => fileInput.click());
+
+        // 파일 선택 시 처리
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                stopCamera();
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    originalImageBase64 = e.target.result;
+                    imagePreview.src = originalImageBase64;
+                    imagePreview.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    videoPreview.classList.add('hidden');
+                    resetResultArea();
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // 카메라 중지 함수
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+                cameraButton.textContent = '📷 카메라 열기';
+                cameraButton.classList.replace('bg-red-600', 'bg-green-600');
+                cameraButton.classList.replace('hover:bg-red-700', 'hover:bg-green-700');
+            }
+        }
+        
+        // 카메라 버튼 클릭
+        cameraButton.addEventListener('click', async () => {
+            if (videoStream) {
+                // 사진 촬영
+                const canvas = document.createElement('canvas');
+                canvas.width = videoPreview.videoWidth;
+                canvas.height = videoPreview.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(videoPreview, 0, 0, canvas.width, canvas.height);
+                originalImageBase64 = canvas.toDataURL('image/jpeg');
+                
+                imagePreview.src = originalImageBase64;
+                imagePreview.classList.remove('hidden');
+                videoPreview.classList.add('hidden');
+                
+                stopCamera();
+                resetResultArea();
+
+            } else {
+                // 카메라 시작
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    try {
+                        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                        videoPreview.srcObject = videoStream;
+                        videoPreview.classList.remove('hidden');
+                        imagePreview.classList.add('hidden');
+                        placeholder.classList.add('hidden');
+                        cameraButton.textContent = '📸 사진 찍기';
+                        cameraButton.classList.replace('bg-green-600', 'bg-red-600');
+                        cameraButton.classList.replace('hover:bg-green-700', 'hover:bg-red-700');
+                    } catch (error) {
+                        console.error("카메라 접근 오류:", error);
+                        showMessage("카메라를 열 수 없습니다. 권한을 확인해주세요.");
+                    }
+                } else {
+                     showMessage("이 브라우저에서는 카메라 기능을 지원하지 않습니다.");
+                }
+            }
+        });
+
+        // 스타일 버튼 클릭
+        styleButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                if (!originalImageBase64) {
+                    showMessage("먼저 사진을 업로드하거나 촬영해주세요.");
+                    return;
+                }
+                const prompt = button.dataset.prompt;
+                generateImage(prompt);
+            });
+        });
+
+        // 이미지 생성 API 호출
+        async function generateImage(prompt) {
+            loader.classList.remove('hidden');
+            resultImage.classList.add('hidden');
+            resultPlaceholder.classList.add('hidden');
+            downloadButton.classList.add('hidden');
+
+            const base64Data = originalImageBase64.split(',')[1];
+            
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+                    ]
+                }],
+                generationConfig: {
+                    responseModalities: ['TEXT', 'IMAGE']
+                },
+            };
+            
+            // API 키는 비워두세요. 실행 환경에서 자동으로 제공됩니다.
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+            
+            try {
+                // 지수 백오프를 사용한 재시도 로직
+                let response;
+                let attempts = 0;
+                const maxAttempts = 5;
+                let delay = 1000;
+
+                while (attempts < maxAttempts) {
+                    try {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            break; // 성공 시 루프 종료
+                        } else if (response.status === 429 || response.status >= 500) {
+                            // 재시도 가능한 오류
+                            attempts++;
+                            if (attempts >= maxAttempts) {
+                                throw new Error(`API 요청 실패 (상태 코드: ${response.status}) - 최대 재시도 횟수 초과`);
+                            }
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2; // 지연 시간 증가
+                        } else {
+                            // 재시도 불가능한 오류
+                            throw new Error(`API 요청 실패 (상태 코드: ${response.status})`);
+                        }
+                    } catch (networkError) {
+                         attempts++;
+                         if (attempts >= maxAttempts) throw networkError;
+                         await new Promise(resolve => setTimeout(resolve, delay));
+                         delay *= 2;
+                    }
+                }
+
+
+                const result = await response.json();
+                
+                const generatedPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+
+                if (generatedPart && generatedPart.inlineData.data) {
+                    const generatedImageBase64 = generatedPart.inlineData.data;
+                    resultImage.src = `data:image/png;base64,${generatedImageBase64}`;
+                    resultImage.classList.remove('hidden');
+                    downloadButton.href = resultImage.src;
+                    downloadButton.classList.remove('hidden');
+                } else {
+                    console.error("API 응답 오류:", result);
+                    showMessage("이미지 생성에 실패했습니다. 다른 사진으로 시도해보세요.");
+                    resultPlaceholder.classList.remove('hidden');
+                }
+
+            } catch (error) {
+                console.error("이미지 생성 중 오류 발생:", error);
+                showMessage("오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+                resultPlaceholder.classList.remove('hidden');
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+    </script>
+</body>
+</html>
+
+
+
